@@ -4767,7 +4767,10 @@ function init_io() {
 			if (!player || player.user || !data.name || !G.docs.rewards[data.name]) {
 				return;
 			}
-			if (!player.verified || !player.auth_id) {
+			if (
+				(options.enforce_verification_debuff !== false && !player.verified) ||
+				(options.enforce_purchase_debuff !== false && !player.auth_id)
+			) {
 				return socket.emit("game_response", "reward_notverified");
 			}
 			if (!player.user.rewards) {
@@ -4784,7 +4787,10 @@ function init_io() {
 			if (!player || !data.name || !G.classes[player.type].rewards[data.name]) {
 				return;
 			}
-			if (!player.verified || !player.auth_id) {
+			if (
+				(options.enforce_verification_debuff !== false && !player.verified) ||
+				(options.enforce_purchase_debuff !== false && !player.auth_id)
+			) {
 				return socket.emit("game_response", "reward_notverified");
 			}
 			if (!player.p.rewards) {
@@ -10498,7 +10504,7 @@ function init_io() {
 			// player.vision[1]=min(700,player.vision[1]);
 			player.vision = B.vision;
 
-			if (!player.verified) {
+			if (!player.verified && options.enforce_verification_debuff !== false) {
 				player.s.notverified = { ms: 30 * 60 * 1000 };
 			} else if (player.s.notverified) {
 				player.s.notverified = { ms: 100 };
@@ -10553,12 +10559,14 @@ function init_io() {
 				} // part of the new restriction system [02/05/19]
 			}
 
-			if (mode.drm_check) {
+			if (mode.drm_check && options.enforce_purchase_debuff !== false) {
 				if (player.drm && !player.auth_id) {
 					player.s.authfail = { ms: 900000 * 1000 };
 				} else if (player.s.authfail) {
 					player.s.authfail = { ms: 100 };
 				}
+			} else if (player.s.authfail) {
+				player.s.authfail = { ms: 100 }; // debuff disabled: expire any pre-existing authfail
 			}
 
 			if (!is_player_allowed(player)) {
