@@ -39,6 +39,14 @@ ln -s ../common common
 ln -s ../secretsandconfig secretsandconfig
 ```
 
+On Windows, use `mklink` from an **elevated** (Run as Administrator) Command Prompt instead:
+
+```bat
+cd adventureland
+cmd /c mklink /D common ..\common
+cmd /c mklink /D secretsandconfig ..\secretsandconfig
+```
+
 ### 3. Install dependencies
 
 ```sh
@@ -53,19 +61,40 @@ cd ..
 
 ### 4. Set up MongoDB
 
-Install MongoDB locally or use a hosted instance. The default config in `secretsandconfig/keys.js` points to `127.0.0.1:27017` with no auth — this works out of the box with a default local MongoDB install.
+Install MongoDB locally or use a hosted instance.
 
-If your MongoDB requires authentication or TLS, edit `secretsandconfig/keys.js`:
+**MongoDB must run as a replica set** — even a single local node. The game uses multi-document transactions, which MongoDB only allows on replica set members. A standalone `mongod` starts fine and the server connects, but account creation fails with:
+
+```
+Transaction numbers are only allowed on a replica set member or mongos
+```
+
+To run a single-node replica set locally, add this to your `mongod` config (e.g. `/etc/mongod.conf`, or `mongod.cfg` on Windows) and restart MongoDB:
+
+```yaml
+replication:
+  replSetName: "rs0"
+```
+
+Then initiate the set once, using `mongosh` (the MongoDB Shell is a separate download — it no longer ships with the server):
+
+```sh
+mongosh
+> rs.initiate()
+```
+
+Hosted MongoDB Atlas clusters are already replica sets, so no extra setup is needed there.
+
+The MongoDB connection is configured in `secretsandconfig/keys.js` via a single connection-string URI plus a name and an options object — note the `replicaSet` parameter in the URI:
 
 ```js
-mongodb_ip: "your-server-ip",
-mongodb_port: "27017",
-mongodb_user: "your-user",
-mongodb_password: "your-password",
+mongodb_uri: "mongodb://127.0.0.1:27017/adventureland?replicaSet=rs0",
 mongodb_name: "adventureland",
-mongodb_tls: true,                                          // set to true if using TLS
-mongodb_ca_file: path.resolve(__dirname, "your-ca.crt"),    // place your CA cert in secretsandconfig/
+mongodb_config: {}, // driver options, e.g. { tlsCAFile: path.resolve(__dirname, "your-ca.crt") } for TLS
 ```
+
+For authenticated/hosted instances, put the credentials in the URI (e.g.
+`mongodb+srv://user:password@cluster.example.net/adventureland`) and any TLS/CA options in `mongodb_config`.
 
 ### 5. Configure keys
 
@@ -90,7 +119,7 @@ Then update `secretsandconfig/options.js`:
 base_url: "http://adventure.test",
 ```
 
-Or just use `http://localhost` — the default config works without any hosts entry.
+Or just use `http://localhost:8090` — the default config works without any hosts entry. Include the port: `base_url` must point at the port the backend actually listens on, otherwise generated links and redirects (verification emails, OAuth callbacks, selection screen) break.
 
 ### 7. Start the backend
 
@@ -108,6 +137,8 @@ node server.js local
 ```
 
 The argument is a key from `servers` in `secretsandconfig/options.js`. The default `local` server runs on port **7192**.
+
+> **Run both at once.** The backend (`node main.js`) and the game server (`node server.js local`) must run **simultaneously in separate terminals**. The backend proxies game traffic to the game server, so running only the backend leaves the client unable to connect — you'll see `fetch failed` / `ECONNREFUSED` errors until the game server is also up.
 
 ## Seeding Game Data
 
@@ -176,6 +207,27 @@ http://localhost:8090/admin/make/user/admin
 While logged in. This sets `user.admin = true` on your account, giving access to `/admin/executor` and `/admin/renderer`.
 
 With `Local: true` and `unsecure_admin: true`, all users are treated as admin automatically. This only works from localhost connections.
+
+## Self-Hosting Configuration
+
+Adventure Land is sold as a finished game, so its default behavior is gated for paying/verified players. If you're self-hosting your own server, three optional flags in `secretsandconfig/options.js` let you open it up. **Each flag defaults to the original (gated) behavior when unset** — you only change behavior by explicitly setting it to `false`. Any value other than `false` is treated as the default.
+
+| Option | Default behavior (unset) | Set to `false` |
+|---|---|---|
+| `purchase_required` | Web signup is blocked in production; players must use an Electron/Steam/Mac client | Opens web signup so anyone can register from the browser |
+| `enforce_purchase_debuff` | Players without a Steam/Mac copy get the `authfail` debuff (−85% luck/gold, −20% xp) and can't claim rewards | Drops the authfail penalty (and clears any existing one) and its reward gating |
+| `enforce_verification_debuff` | Players with an unverified email get the `notverified` debuff (−25% luck/gold) and can't claim rewards | Drops the notverified penalty and its reward gating |
+
+> **Note on email verification:** Verification emails are sent via AWS SES. If SES isn't configured, no player can ever verify their email, so the `notverified` debuff would be permanent. Leave `enforce_verification_debuff: false` unless you have working email delivery.
+
+For a fully open server (anyone can sign up from the web with no purchase/verification penalties), set all three to `false`:
+
+```js
+// secretsandconfig/options.js
+purchase_required: false,
+enforce_purchase_debuff: false,
+enforce_verification_debuff: false,
+```
 
 ## Contributing
 
