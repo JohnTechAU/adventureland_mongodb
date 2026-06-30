@@ -415,7 +415,7 @@ async function get_domain(req, user) {
 	domain.is_cli = false;
 	domain.no_graphics = false;
 	domain.border_mode = false;
-	domain.purchase_mode = true;
+	domain.purchase_mode = options.purchase_required !== false;
 	domain.tutorial = true;
 	domain.boost = 0;
 	if (user && is_admin(user)) {
