@@ -411,13 +411,13 @@ function is_player_allowed(player) {
 		if (player.auth_id && players[id].auth_id == player.auth_id) {
 			auths++;
 		}
-		if (auths > options.character_limit) {
+		if (options.character_limit_enabled !== false && auths > options.character_limit) {
 			return false;
 		}
-		if (characters > options.character_limit) {
+		if (options.character_limit_enabled !== false && characters > options.character_limit) {
 			return false;
 		}
-		if (ips > options.ip_limit * ipx) {
+		if (options.ip_limit_enabled !== false && ips > options.ip_limit * ipx) {
 			return false;
 		}
 	}

@@ -1367,7 +1367,9 @@ async function enforce_limitations() {
 					to_disconnect.push(player.name);
 					continue;
 				}
-				if (player.type !== "merchant" && (ips[player.ip] > 3 * (ipx[player.ip] || 1) || owners[player.owner] > 3) && to_disconnect.indexOf(player.name) === -1) {
+				var over_ip = options.ip_limit_enabled !== false && ips[player.ip] > 3 * (ipx[player.ip] || 1);
+				var over_owner = options.character_limit_enabled !== false && owners[player.owner] > 3;
+				if (player.type !== "merchant" && (over_ip || over_owner) && to_disconnect.indexOf(player.name) === -1) {
 					to_disconnect.push(player.name);
 					continue;
 				}
